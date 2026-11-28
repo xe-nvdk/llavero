@@ -244,12 +244,13 @@ func run(opts options) error {
 	if opts.autoApprove {
 		logf("WARNING: -auto-approve is set. Every request will be granted without asking.")
 		ap = autoApprover{}
-	} else {
+	} else if opts.consent == "prompt" {
 		ap, err = newMenuApprover()
 		if err != nil {
-			return fmt.Errorf("no approval UI available: %w\n"+
-				"       (omarchy-menu-select is required, or run with -auto-approve for testing)", err)
+			return fmt.Errorf("no approval UI available: %w", err)
 		}
+	} else if opts.consent != "fingerprint" {
+		return fmt.Errorf("unknown -consent value %q (want prompt or fingerprint)", opts.consent)
 	}
 
 	var verifier *fingerprintVerifier
@@ -275,13 +276,10 @@ func run(opts options) error {
 	case "prompt":
 	case "fingerprint":
 		if verifier == nil {
-			// Without a sensor this would leave no user interaction at all, so
-			// fall back rather than let a page mint passkeys in silence.
-			logf("-consent fingerprint needs a working sensor; falling back to the approval prompt")
-		} else {
-			fingerprintConsent = true
-			logf("consent is the fingerprint touch alone; no approval click")
+			return fmt.Errorf("-consent fingerprint requires a working fingerprint sensor")
 		}
+		fingerprintConsent = true
+		logf("consent is the fingerprint touch alone; no approval click")
 	default:
 		return fmt.Errorf("unknown -consent value %q (want prompt or fingerprint)", opts.consent)
 	}
